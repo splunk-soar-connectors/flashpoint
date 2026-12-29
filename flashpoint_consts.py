@@ -64,7 +64,14 @@ FLASHPOINT_V2_MAX_SIZE = 1000
 FLASHPOINT_V2_MAX_SIZE_WITH_EMBED = 500
 
 FLASHPOINT_IOC_TYPES = ("domain", "extracted_config", "file", "ipv4", "ipv6", "url")
-FLASHPOINT_EMBED_VALUES = ("all", "apt_description", "external_references", "malware_description", "mitre_attack_ids", "related_iocs")
+FLASHPOINT_EMBED_VALUES = (
+    "all",
+    "apt_description",
+    "external_references",
+    "malware_description",
+    "mitre_attack_ids",
+    "related_iocs",
+)
 FLASHPOINT_SCORE_VALUES = ("informational", "suspicious", "malicious")
 FLASHPOINT_SORT_VALUES = (
     "created_at:asc",
@@ -120,7 +127,12 @@ FLASHPOINT_V2_MIN_SIGHTING_COUNT = 1
 FLASHPOINT_V2_MAX_SIGHTING_COUNT = 1000
 
 # Technical Intelligence v2 sighting parameters
-FLASHPOINT_SIGHTING_EMBED_VALUES = ("all", "apt_description", "malware_description", "mitre_attack_ids")
+FLASHPOINT_SIGHTING_EMBED_VALUES = (
+    "all",
+    "apt_description",
+    "malware_description",
+    "mitre_attack_ids",
+)
 FLASHPOINT_SIGHTING_SORT_VALUES = (
     "created_at:asc",
     "created_at:desc",
@@ -172,10 +184,14 @@ FLASHPOINT_ALERT_SOURCE_VALUES = (
 # absolute ISO-8601 UTC datetime or a 'now'-anchored value, unlike the Technical Intelligence v2
 # date filters, which accept '-7d' and reject 'now-7d'
 FLASHPOINT_ALERT_DATE_PARAMS = ("created_after", "created_before")
-FLASHPOINT_ALERT_DATE_PATTERN = (
-    r"^(?:now(?:[+-]\d+[smhdwMy])?|\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?)?)$"
+FLASHPOINT_ALERT_DATE_PATTERN = r"^(?:now(?:[+-]\d+[smhdwMy])?|\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?)?)$"
+FLASHPOINT_ALERT_TEXT_PARAMS = (
+    "created_after",
+    "created_before",
+    "cursor",
+    "asset_ip",
+    "asset_type",
 )
-FLASHPOINT_ALERT_TEXT_PARAMS = ("created_after", "created_before", "cursor", "asset_ip", "asset_type")
 # 'status' and 'origin' are single-valued on this endpoint: a comma-joined value is rejected with
 # HTTP 422 and repeating the parameter keeps only the last value, so the analyst gets one value or
 # a validation error. The remaining filters are genuine OR lists in their comma-joined form
@@ -258,18 +274,28 @@ FLASHPOINT_CONFIG_FIRST_RUN_WINDOW_KEY = "'First Run Window(in days)' asset conf
 FLASHPOINT_CONFIG_MAX_EVENTS_KEY = "'Maximum Events Per Poll' asset configuration"
 
 # Error message constants
-FLASHPOINT_ERROR_VALID_INT_MESSAGE = "Please provide a valid integer value in the {parameter} parameter"
-FLASHPOINT_LIMIT_VALIDATION_ALLOW_ZERO_MESSAGE = "Please provide zero or positive integer value in the {parameter} parameter"
-FLASHPOINT_LIMIT_VALIDATION_MESSAGE = "Please provide a valid non-zero positive integer value in the {parameter} parameter"
-FLASHPOINT_INVALID_CONFIG_VALUE_ERROR = (
-    "Please provide a valid value in the '{parameter}' asset configuration. Allowed values are: {allowed_values}"
+FLASHPOINT_ERROR_VALID_INT_MESSAGE = (
+    "Please provide a valid integer value in the {parameter} parameter"
 )
+FLASHPOINT_LIMIT_VALIDATION_ALLOW_ZERO_MESSAGE = (
+    "Please provide zero or positive integer value in the {parameter} parameter"
+)
+FLASHPOINT_LIMIT_VALIDATION_MESSAGE = (
+    "Please provide a valid non-zero positive integer value in the {parameter} parameter"
+)
+FLASHPOINT_INVALID_CONFIG_VALUE_ERROR = "Please provide a valid value in the '{parameter}' asset configuration. Allowed values are: {allowed_values}"
 FLASHPOINT_ALREADY_DISABLE_SESSION_SCROLL_ERROR_MESSAGE = "Status code: 404"
 FLASHPOINT_ERROR_CODE_MESSAGE = "Error code unavailable"
-FLASHPOINT_UNKNOWN_ERROR_MESSAGE = "Unknown error occurred. Please check the asset configuration and|or the action parameters."
-FLASHPOINT_INVALID_COMMA_SEPARATED_LIST_ERROR = "Please provide a valid comma-separated list of values in the '{parameter}' action parameter"
+FLASHPOINT_UNKNOWN_ERROR_MESSAGE = (
+    "Unknown error occurred. Please check the asset configuration and|or the action parameters."
+)
+FLASHPOINT_INVALID_COMMA_SEPARATED_LIST_ERROR = (
+    "Please provide a valid comma-separated list of values in the '{parameter}' action parameter"
+)
 FLASHPOINT_INVALID_VALUE_ERROR = "Please provide a valid value in the '{parameter}' action parameter. Allowed values are: {allowed_values}"
-FLASHPOINT_MISSING_REQUIRED_PARAM_ERROR = "Please provide a non-empty value in the '{parameter}' action parameter"
+FLASHPOINT_MISSING_REQUIRED_PARAM_ERROR = (
+    "Please provide a non-empty value in the '{parameter}' action parameter"
+)
 FLASHPOINT_NO_DATA_FOUND_ERROR = "No data found"
 FLASHPOINT_UNEXPECTED_RESPONSE_ERROR = (
     "The server answered without a record list. The configured Base URL does not appear to serve the "
@@ -278,7 +304,9 @@ FLASHPOINT_UNEXPECTED_RESPONSE_ERROR = (
 # A validation failure carries the actionable text in an 'errors' array beside a generic 'detail'
 FLASHPOINT_API_ERROR_KEYS = ("errors", "detail")
 FLASHPOINT_SIZE_CLAMPED_MESSAGE = "The 'size' parameter was reduced to {size} because {reason}"
-FLASHPOINT_EMBED_CLAMP_REASON = "the API returns at most {max_size} records when the 'embed' parameter is provided"
+FLASHPOINT_EMBED_CLAMP_REASON = (
+    "the API returns at most {max_size} records when the 'embed' parameter is provided"
+)
 FLASHPOINT_MAX_SIZE_CLAMP_REASON = "the API returns at most {max_size} records per request"
 FLASHPOINT_ERROR_SESSION_TIMEOUT_VALUE = "Please provide session timeout value between 1 and 60."
 FLASHPOINT_INVALID_PATH_ID_ERROR = "Please provide a valid value in the '{parameter}' action parameter. Path separators are not allowed"
@@ -293,8 +321,8 @@ FLASHPOINT_MISSING_CONTAINER_LABEL_ERROR = (
 )
 # Reported when a window holds more records than one poll may create, so a truncated window is
 # visible to the analyst instead of looking like a completed one
-FLASHPOINT_ON_POLL_RESUME_MESSAGE = (
-    "{ingested} Ingestion of the window [{window_start} to {window_end}] is not finished and resumes from {position} on the next scheduled poll"
-)
+FLASHPOINT_ON_POLL_RESUME_MESSAGE = "{ingested} Ingestion of the window [{window_start} to {window_end}] is not finished and resumes from {position} on the next scheduled poll"
 FLASHPOINT_INVALID_INGESTION_TYPE_ERROR = "Please provide a valid 'Ingestion Type' asset configuration. Allowed values are: {allowed_values}"
-FLASHPOINT_ON_POLL_INGESTED_MESSAGE = "Ingested {containers} container(s) from {records} {entity} record(s)"
+FLASHPOINT_ON_POLL_INGESTED_MESSAGE = (
+    "Ingested {containers} container(s) from {records} {entity} record(s)"
+)
