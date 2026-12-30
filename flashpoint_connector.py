@@ -30,7 +30,7 @@ from bs4 import BeautifulSoup
 from phantom.action_result import ActionResult
 from phantom.base_connector import BaseConnector
 
-from flashpoint_consts import *
+import flashpoint_consts as consts
 
 
 class RetVal(tuple):
@@ -60,7 +60,7 @@ class FlashpointConnector(BaseConnector):
         self._wait_timeout_period = None
         self._no_of_retries = None
         self._session_timeout = None
-        self._request_timeout = FLASHPOINT_DEFAULT_REQUEST_TIMEOUT
+        self._request_timeout = consts.FLASHPOINT_DEFAULT_REQUEST_TIMEOUT
 
         # Variable to hold the number of attempted retries of REST calls
         self._attempted_retries = 0
@@ -199,7 +199,7 @@ class FlashpointConnector(BaseConnector):
         :param resp_json: parsed response body
         :return: readable error text, empty when the body carries none
         """
-        for key in FLASHPOINT_API_ERROR_KEYS:
+        for key in consts.FLASHPOINT_API_ERROR_KEYS:
             value = resp_json.get(key)
             if isinstance(value, list) and value:
                 messages = []
@@ -237,8 +237,8 @@ class FlashpointConnector(BaseConnector):
             return text
 
         return re.sub(
-            FLASHPOINT_PASSWORD_REDACTION_PATTERN,
-            lambda match: f'{match.group(1)}"{FLASHPOINT_REDACTED_VALUE}"',
+            consts.FLASHPOINT_PASSWORD_REDACTION_PATTERN,
+            lambda match: f'{match.group(1)}"{consts.FLASHPOINT_REDACTED_VALUE}"',
             text,
             flags=re.IGNORECASE,
         )
@@ -289,7 +289,7 @@ class FlashpointConnector(BaseConnector):
         :param e: Exception object
         :return: error message
         """
-        error_message = FLASHPOINT_UNKNOWN_ERROR_MESSAGE
+        error_message = consts.FLASHPOINT_UNKNOWN_ERROR_MESSAGE
 
         try:
             if e.args:
@@ -297,14 +297,14 @@ class FlashpointConnector(BaseConnector):
                     error_code = e.args[0]
                     error_message = e.args[1]
                 elif len(e.args) == 1:
-                    error_code = FLASHPOINT_ERROR_CODE_MESSAGE
+                    error_code = consts.FLASHPOINT_ERROR_CODE_MESSAGE
                     error_message = e.args[0]
             else:
-                error_code = FLASHPOINT_ERROR_CODE_MESSAGE
-                error_message = FLASHPOINT_UNKNOWN_ERROR_MESSAGE
+                error_code = consts.FLASHPOINT_ERROR_CODE_MESSAGE
+                error_message = consts.FLASHPOINT_UNKNOWN_ERROR_MESSAGE
         except Exception:
-            error_code = FLASHPOINT_ERROR_CODE_MESSAGE
-            error_message = FLASHPOINT_UNKNOWN_ERROR_MESSAGE
+            error_code = consts.FLASHPOINT_ERROR_CODE_MESSAGE
+            error_message = consts.FLASHPOINT_UNKNOWN_ERROR_MESSAGE
 
         return error_code, error_message
 
@@ -339,7 +339,7 @@ class FlashpointConnector(BaseConnector):
             {
                 "Authorization": f"Bearer {self._api_token}",
                 "Content-Type": "application/json",
-                "X-FP-IntegrationPlatform": FLASHPOINT_X_FP_INTEGRATION_PLATFORM,
+                "X-FP-IntegrationPlatform": consts.FLASHPOINT_X_FP_INTEGRATION_PLATFORM,
                 "X-FP-IntegrationPlatformVersion": self._x_fp_integration_platform_version,
                 "X-FP-IntegrationVersion": self._x_fp_integration_version,
             }
@@ -375,7 +375,7 @@ class FlashpointConnector(BaseConnector):
                 resp_json,
             )
 
-        if self._no_of_retries and r.status_code in FLASHPOINT_RETRYABLE_STATUS:
+        if self._no_of_retries and r.status_code in consts.FLASHPOINT_RETRYABLE_STATUS:
             wait_period = self._get_retry_wait_period(r)
             message = f"Received HTTP {r.status_code} from the server. Retrying API call after {wait_period} seconds"
             self.save_progress(message)
@@ -397,7 +397,7 @@ class FlashpointConnector(BaseConnector):
         :param response: response of the attempt that has to be retried
         :return: number of seconds to wait
         """
-        if response.status_code != FLASHPOINT_RATE_LIMITED_STATUS:
+        if response.status_code != consts.FLASHPOINT_RATE_LIMITED_STATUS:
             return self._wait_timeout_period
 
         retry_after = (response.headers or {}).get("Retry-After")
@@ -419,7 +419,7 @@ class FlashpointConnector(BaseConnector):
         if seconds <= 0:
             return self._wait_timeout_period
 
-        return min(seconds, FLASHPOINT_MAX_RETRY_AFTER)
+        return min(seconds, consts.FLASHPOINT_MAX_RETRY_AFTER)
 
     def _retry_make_rest_call(
         self, action_result, url, headers, request_func, wait_period, params=None, data=None
@@ -460,7 +460,7 @@ class FlashpointConnector(BaseConnector):
             )
 
         if (
-            r.status_code in FLASHPOINT_RETRYABLE_STATUS
+            r.status_code in consts.FLASHPOINT_RETRYABLE_STATUS
             and self._attempted_retries < self._no_of_retries
         ):
             wait_period = self._get_retry_wait_period(r)
@@ -489,7 +489,7 @@ class FlashpointConnector(BaseConnector):
         if not tokens:
             action_result.set_status(
                 phantom.APP_ERROR,
-                FLASHPOINT_INVALID_COMMA_SEPARATED_LIST_ERROR.format(parameter=key),
+                consts.FLASHPOINT_INVALID_COMMA_SEPARATED_LIST_ERROR.format(parameter=key),
             )
             return None
 
@@ -499,7 +499,7 @@ class FlashpointConnector(BaseConnector):
             if any(token.lower() not in canonical for token in tokens):
                 action_result.set_status(
                     phantom.APP_ERROR,
-                    FLASHPOINT_INVALID_VALUE_ERROR.format(
+                    consts.FLASHPOINT_INVALID_VALUE_ERROR.format(
                         parameter=key, allowed_values=", ".join(allowed_values)
                     ),
                 )
@@ -519,7 +519,8 @@ class FlashpointConnector(BaseConnector):
         """
         if not isinstance(value, str) or not value.strip():
             action_result.set_status(
-                phantom.APP_ERROR, FLASHPOINT_MISSING_REQUIRED_PARAM_ERROR.format(parameter=key)
+                phantom.APP_ERROR,
+                consts.FLASHPOINT_MISSING_REQUIRED_PARAM_ERROR.format(parameter=key),
             )
             return None
 
@@ -529,7 +530,7 @@ class FlashpointConnector(BaseConnector):
         # resource, so it is rejected instead of being encoded into an unintended URL
         if "/" in value or "\\" in value or ".." in value:
             action_result.set_status(
-                phantom.APP_ERROR, FLASHPOINT_INVALID_PATH_ID_ERROR.format(parameter=key)
+                phantom.APP_ERROR, consts.FLASHPOINT_INVALID_PATH_ID_ERROR.format(parameter=key)
             )
             return None
 
@@ -587,7 +588,7 @@ class FlashpointConnector(BaseConnector):
             if value not in allowed_values:
                 action_result.set_status(
                     phantom.APP_ERROR,
-                    FLASHPOINT_INVALID_VALUE_ERROR.format(
+                    consts.FLASHPOINT_INVALID_VALUE_ERROR.format(
                         parameter=key, allowed_values=", ".join(allowed_values)
                     ),
                 )
@@ -605,8 +606,8 @@ class FlashpointConnector(BaseConnector):
         # Validate the 'from' action parameter
         offset = self._validate_integers(
             action_result,
-            param.get("from", FLASHPOINT_V2_DEFAULT_FROM),
-            FLASHPOINT_ACTION_FROM_KEY,
+            param.get("from", consts.FLASHPOINT_V2_DEFAULT_FROM),
+            consts.FLASHPOINT_ACTION_FROM_KEY,
             True,
         )
         if offset is None:
@@ -614,7 +615,7 @@ class FlashpointConnector(BaseConnector):
 
         # Validate the 'size' action parameter
         size = self._validate_integers(
-            action_result, param.get("size", default_size), FLASHPOINT_ACTION_SIZE_KEY
+            action_result, param.get("size", default_size), consts.FLASHPOINT_ACTION_SIZE_KEY
         )
         if size is None:
             return action_result.get_status(), None, None
@@ -640,10 +641,10 @@ class FlashpointConnector(BaseConnector):
         return self._build_query_params(
             action_result,
             param,
-            text_params=FLASHPOINT_V2_LIST_TEXT_PARAMS,
-            list_params=FLASHPOINT_V2_LIST_LIST_PARAMS,
-            enum_params=FLASHPOINT_V2_LIST_ENUM_PARAMS,
-            default_size=FLASHPOINT_V2_DEFAULT_SIZE,
+            text_params=consts.FLASHPOINT_V2_LIST_TEXT_PARAMS,
+            list_params=consts.FLASHPOINT_V2_LIST_LIST_PARAMS,
+            enum_params=consts.FLASHPOINT_V2_LIST_ENUM_PARAMS,
+            default_size=consts.FLASHPOINT_V2_DEFAULT_SIZE,
         )
 
     def _build_indicator_search_params(self, action_result, param):
@@ -658,11 +659,11 @@ class FlashpointConnector(BaseConnector):
         return self._build_query_params(
             action_result,
             param,
-            text_params=FLASHPOINT_V2_TEXT_PARAMS,
-            list_params=FLASHPOINT_V2_LIST_PARAMS,
-            enum_params=FLASHPOINT_V2_ENUM_PARAMS,
-            boolean_params=FLASHPOINT_V2_BOOLEAN_PARAMS,
-            default_size=FLASHPOINT_V2_DEFAULT_SIZE,
+            text_params=consts.FLASHPOINT_V2_TEXT_PARAMS,
+            list_params=consts.FLASHPOINT_V2_LIST_PARAMS,
+            enum_params=consts.FLASHPOINT_V2_ENUM_PARAMS,
+            boolean_params=consts.FLASHPOINT_V2_BOOLEAN_PARAMS,
+            default_size=consts.FLASHPOINT_V2_DEFAULT_SIZE,
         )
 
     def _build_sighting_params(self, action_result, param, default_size):
@@ -676,10 +677,10 @@ class FlashpointConnector(BaseConnector):
         return self._build_query_params(
             action_result,
             param,
-            text_params=FLASHPOINT_SIGHTING_TEXT_PARAMS,
-            list_params=FLASHPOINT_SIGHTING_LIST_PARAMS,
-            enum_params=FLASHPOINT_SIGHTING_ENUM_PARAMS,
-            boolean_params=FLASHPOINT_SIGHTING_BOOLEAN_PARAMS,
+            text_params=consts.FLASHPOINT_SIGHTING_TEXT_PARAMS,
+            list_params=consts.FLASHPOINT_SIGHTING_LIST_PARAMS,
+            enum_params=consts.FLASHPOINT_SIGHTING_ENUM_PARAMS,
+            boolean_params=consts.FLASHPOINT_SIGHTING_BOOLEAN_PARAMS,
             default_size=default_size,
         )
 
@@ -694,19 +695,20 @@ class FlashpointConnector(BaseConnector):
         ret_val, params, message = self._build_query_params(
             action_result,
             param,
-            text_params=FLASHPOINT_ALERT_TEXT_PARAMS,
-            list_params=FLASHPOINT_ALERT_LIST_PARAMS,
-            enum_params=FLASHPOINT_ALERT_ENUM_PARAMS,
+            text_params=consts.FLASHPOINT_ALERT_TEXT_PARAMS,
+            list_params=consts.FLASHPOINT_ALERT_LIST_PARAMS,
+            enum_params=consts.FLASHPOINT_ALERT_ENUM_PARAMS,
         )
         if phantom.is_fail(ret_val):
             return action_result.get_status(), None, None
 
         # The endpoint rejects a bare relative offset with HTTP 400, so it is caught before the call
-        for key in FLASHPOINT_ALERT_DATE_PARAMS:
+        for key in consts.FLASHPOINT_ALERT_DATE_PARAMS:
             value = params.get(key)
-            if value and not re.match(FLASHPOINT_ALERT_DATE_PATTERN, value):
+            if value and not re.match(consts.FLASHPOINT_ALERT_DATE_PATTERN, value):
                 action_result.set_status(
-                    phantom.APP_ERROR, FLASHPOINT_INVALID_ALERT_DATE_ERROR.format(parameter=key)
+                    phantom.APP_ERROR,
+                    consts.FLASHPOINT_INVALID_ALERT_DATE_ERROR.format(parameter=key),
                 )
                 return action_result.get_status(), None, None
 
@@ -714,14 +716,14 @@ class FlashpointConnector(BaseConnector):
         # here rather than sent
         size = self._validate_integers(
             action_result,
-            param.get("size", FLASHPOINT_ALERT_DEFAULT_SIZE),
-            FLASHPOINT_ACTION_SIZE_KEY,
+            param.get("size", consts.FLASHPOINT_ALERT_DEFAULT_SIZE),
+            consts.FLASHPOINT_ACTION_SIZE_KEY,
         )
         if size is None:
             return action_result.get_status(), None, None
 
         size, message = self._clamp_page_size(
-            size, None, FLASHPOINT_ALERT_MAX_SIZE, FLASHPOINT_ALERT_MAX_SIZE
+            size, None, consts.FLASHPOINT_ALERT_MAX_SIZE, consts.FLASHPOINT_ALERT_MAX_SIZE
         )
         params["size"] = size
 
@@ -737,18 +739,22 @@ class FlashpointConnector(BaseConnector):
         :param embed_max_size: lower record cap that applies when 'embed' is provided
         :return: usable page size, message describing the clamp or an empty message
         """
-        max_size = FLASHPOINT_V2_MAX_SIZE if max_size is None else max_size
+        max_size = consts.FLASHPOINT_V2_MAX_SIZE if max_size is None else max_size
         embed_max_size = (
-            FLASHPOINT_V2_MAX_SIZE_WITH_EMBED if embed_max_size is None else embed_max_size
+            consts.FLASHPOINT_V2_MAX_SIZE_WITH_EMBED if embed_max_size is None else embed_max_size
         )
 
         cap = embed_max_size if embed else max_size
         if size <= cap:
             return size, ""
 
-        reason = FLASHPOINT_EMBED_CLAMP_REASON if embed else FLASHPOINT_MAX_SIZE_CLAMP_REASON
+        reason = (
+            consts.FLASHPOINT_EMBED_CLAMP_REASON
+            if embed
+            else consts.FLASHPOINT_MAX_SIZE_CLAMP_REASON
+        )
 
-        return cap, FLASHPOINT_SIZE_CLAMPED_MESSAGE.format(
+        return cap, consts.FLASHPOINT_SIZE_CLAMPED_MESSAGE.format(
             size=cap, reason=reason.format(max_size=cap)
         )
 
@@ -786,7 +792,7 @@ class FlashpointConnector(BaseConnector):
         if not isinstance(ioc_value, str) or not ioc_value.strip():
             return action_result.set_status(
                 phantom.APP_ERROR,
-                FLASHPOINT_MISSING_REQUIRED_PARAM_ERROR.format(parameter="ioc_value"),
+                consts.FLASHPOINT_MISSING_REQUIRED_PARAM_ERROR.format(parameter="ioc_value"),
             )
 
         ret_val, params, message = self._build_indicator_search_params(action_result, param)
@@ -804,7 +810,10 @@ class FlashpointConnector(BaseConnector):
         :return: status(phantom.APP_SUCCESS/phantom.APP_ERROR)
         """
         ret_val, iocs, total_count = self._paginator_using_offset(
-            action_result, FLASHPOINT_INDICATORS_V2_ENDPOINT, params, record_limit=params["size"]
+            action_result,
+            consts.FLASHPOINT_INDICATORS_V2_ENDPOINT,
+            params,
+            record_limit=params["size"],
         )
         if phantom.is_fail(ret_val):
             return action_result.get_status()
@@ -848,22 +857,22 @@ class FlashpointConnector(BaseConnector):
         # the only control it exposes
         sighting_count = self._validate_integers(
             action_result,
-            param.get("sighting_count", FLASHPOINT_V2_DEFAULT_SIGHTING_COUNT),
-            FLASHPOINT_ACTION_SIGHTING_COUNT_KEY,
+            param.get("sighting_count", consts.FLASHPOINT_V2_DEFAULT_SIGHTING_COUNT),
+            consts.FLASHPOINT_ACTION_SIGHTING_COUNT_KEY,
         )
         if sighting_count is None:
             return action_result.get_status()
 
         if (
-            not FLASHPOINT_V2_MIN_SIGHTING_COUNT
+            not consts.FLASHPOINT_V2_MIN_SIGHTING_COUNT
             <= sighting_count
-            <= FLASHPOINT_V2_MAX_SIGHTING_COUNT
+            <= consts.FLASHPOINT_V2_MAX_SIGHTING_COUNT
         ):
             return action_result.set_status(
                 phantom.APP_ERROR,
-                FLASHPOINT_INVALID_VALUE_ERROR.format(
+                consts.FLASHPOINT_INVALID_VALUE_ERROR.format(
                     parameter="sighting_count",
-                    allowed_values=f"{FLASHPOINT_V2_MIN_SIGHTING_COUNT} to {FLASHPOINT_V2_MAX_SIGHTING_COUNT}",
+                    allowed_values=f"{consts.FLASHPOINT_V2_MIN_SIGHTING_COUNT} to {consts.FLASHPOINT_V2_MAX_SIGHTING_COUNT}",
                 ),
             )
 
@@ -871,7 +880,7 @@ class FlashpointConnector(BaseConnector):
 
         # Make rest call
         ret_val, response = self._make_rest_call(
-            FLASHPOINT_INDICATOR_V2_ENDPOINT.format(indicator_id=indicator_id),
+            consts.FLASHPOINT_INDICATOR_V2_ENDPOINT.format(indicator_id=indicator_id),
             action_result,
             params=params,
         )
@@ -879,7 +888,9 @@ class FlashpointConnector(BaseConnector):
             return self._set_not_found_status(action_result, "Indicator")
 
         if not response:
-            return action_result.set_status(phantom.APP_ERROR, FLASHPOINT_NO_DATA_FOUND_ERROR)
+            return action_result.set_status(
+                phantom.APP_ERROR, consts.FLASHPOINT_NO_DATA_FOUND_ERROR
+            )
 
         action_result.add_data(response)
 
@@ -902,13 +913,16 @@ class FlashpointConnector(BaseConnector):
         action_result = self.add_action_result(ActionResult(dict(param)))
 
         ret_val, params, message = self._build_sighting_params(
-            action_result, param, FLASHPOINT_SIGHTING_DEFAULT_SIZE
+            action_result, param, consts.FLASHPOINT_SIGHTING_DEFAULT_SIZE
         )
         if phantom.is_fail(ret_val):
             return action_result.get_status()
 
         ret_val, sightings, total_count = self._paginator_using_offset(
-            action_result, FLASHPOINT_SIGHTINGS_V2_ENDPOINT, params, record_limit=params["size"]
+            action_result,
+            consts.FLASHPOINT_SIGHTINGS_V2_ENDPOINT,
+            params,
+            record_limit=params["size"],
         )
         if phantom.is_fail(ret_val):
             return action_result.get_status()
@@ -947,13 +961,15 @@ class FlashpointConnector(BaseConnector):
         # The by-id endpoint exposes no query parameters and always returns the optional blocks that
         # the list endpoint only returns behind 'embed'
         ret_val, response = self._make_rest_call(
-            FLASHPOINT_SIGHTING_V2_ENDPOINT.format(sighting_id=sighting_id), action_result
+            consts.FLASHPOINT_SIGHTING_V2_ENDPOINT.format(sighting_id=sighting_id), action_result
         )
         if phantom.is_fail(ret_val):
             return self._set_not_found_status(action_result, "Sighting")
 
         if not response:
-            return action_result.set_status(phantom.APP_ERROR, FLASHPOINT_NO_DATA_FOUND_ERROR)
+            return action_result.set_status(
+                phantom.APP_ERROR, consts.FLASHPOINT_NO_DATA_FOUND_ERROR
+            )
 
         action_result.add_data(response)
 
@@ -1011,9 +1027,9 @@ class FlashpointConnector(BaseConnector):
         :param entity: name of the entity that was requested
         :return: status(phantom.APP_ERROR)
         """
-        if FLASHPOINT_NOT_FOUND_STATUS_CODE in action_result.get_message():
+        if consts.FLASHPOINT_NOT_FOUND_STATUS_CODE in action_result.get_message():
             return action_result.set_status(
-                phantom.APP_ERROR, FLASHPOINT_NOT_FOUND_ERROR.format(entity=entity)
+                phantom.APP_ERROR, consts.FLASHPOINT_NOT_FOUND_ERROR.format(entity=entity)
             )
 
         return action_result.get_status()
@@ -1028,7 +1044,7 @@ class FlashpointConnector(BaseConnector):
         :return: status(phantom.APP_SUCCESS/phantom.APP_ERROR), alerts, cursor of the next page, total matching alerts
         """
         ret_val, response = self._make_rest_call(
-            FLASHPOINT_ALERTS_ENDPOINT, action_result, params=params
+            consts.FLASHPOINT_ALERTS_ENDPOINT, action_result, params=params
         )
         if phantom.is_fail(ret_val):
             return action_result.get_status(), None, None, None
@@ -1036,7 +1052,7 @@ class FlashpointConnector(BaseConnector):
         alerts = self._get_records(response)
         if alerts is None:
             return (
-                action_result.set_status(phantom.APP_ERROR, FLASHPOINT_NO_DATA_FOUND_ERROR),
+                action_result.set_status(phantom.APP_ERROR, consts.FLASHPOINT_NO_DATA_FOUND_ERROR),
                 None,
                 None,
                 None,
@@ -1063,7 +1079,7 @@ class FlashpointConnector(BaseConnector):
         if not isinstance(response, dict):
             return None
 
-        for key in FLASHPOINT_RECORD_LIST_KEYS:
+        for key in consts.FLASHPOINT_RECORD_LIST_KEYS:
             records = response.get(key)
             if isinstance(records, list):
                 return records
@@ -1106,7 +1122,7 @@ class FlashpointConnector(BaseConnector):
         """
         containers = (response, response.get("pagination") or {})
         for container in containers:
-            for key in FLASHPOINT_V2_TOTAL_COUNT_KEYS:
+            for key in consts.FLASHPOINT_V2_TOTAL_COUNT_KEYS:
                 value = container.get(key)
                 if isinstance(value, dict):
                     value = value.get("value")
@@ -1149,7 +1165,7 @@ class FlashpointConnector(BaseConnector):
         """
         params = dict(params)
         page_size, _ = self._clamp_page_size(
-            params.get("size", FLASHPOINT_V2_DEFAULT_SIZE), params.get("embed")
+            params.get("size", consts.FLASHPOINT_V2_DEFAULT_SIZE), params.get("embed")
         )
         params["size"] = page_size
         total_items = list()
@@ -1164,7 +1180,9 @@ class FlashpointConnector(BaseConnector):
             items = response.get("items")
             if items is None:
                 return (
-                    action_result.set_status(phantom.APP_ERROR, FLASHPOINT_NO_DATA_FOUND_ERROR),
+                    action_result.set_status(
+                        phantom.APP_ERROR, consts.FLASHPOINT_NO_DATA_FOUND_ERROR
+                    ),
                     None,
                     None,
                 )
@@ -1204,10 +1222,11 @@ class FlashpointConnector(BaseConnector):
         query = param.get("query")
         if not isinstance(query, str) or not query.strip():
             return action_result.set_status(
-                phantom.APP_ERROR, FLASHPOINT_MISSING_REQUIRED_PARAM_ERROR.format(parameter="query")
+                phantom.APP_ERROR,
+                consts.FLASHPOINT_MISSING_REQUIRED_PARAM_ERROR.format(parameter="query"),
             )
 
-        limit = param.get("limit", FLASHPOINT_PER_PAGE_DEFAULT_LIMIT)
+        limit = param.get("limit", consts.FLASHPOINT_PER_PAGE_DEFAULT_LIMIT)
 
         # Create request parameters
         params = dict()
@@ -1245,7 +1264,7 @@ class FlashpointConnector(BaseConnector):
 
         # Fetch action parameters
         query_filter = (param.get("filter") or "").strip()
-        limit = param.get("limit", FLASHPOINT_PER_PAGE_DEFAULT_LIMIT)
+        limit = param.get("limit", consts.FLASHPOINT_PER_PAGE_DEFAULT_LIMIT)
 
         # Create request parameters. The filter is a raw query fragment, so it is joined with a
         # space rather than concatenated: without the separator a value that does not open with its
@@ -1292,14 +1311,14 @@ class FlashpointConnector(BaseConnector):
         :return: status(phantom.APP_SUCCESS/phantom.APP_ERROR), params, endpoint
         """
         # Validate the 'limit' action parameter
-        limit = self._validate_integers(action_result, limit, FLASHPOINT_ACTION_LIMIT_KEY)
+        limit = self._validate_integers(action_result, limit, consts.FLASHPOINT_ACTION_LIMIT_KEY)
         if limit is None:
             return action_result.get_status(), None, None, None
 
         # Define per page limit
-        page_limit = FLASHPOINT_PER_PAGE_DEFAULT_LIMIT
+        page_limit = consts.FLASHPOINT_PER_PAGE_DEFAULT_LIMIT
 
-        if limit and limit <= FLASHPOINT_PER_PAGE_DEFAULT_LIMIT:
+        if limit and limit <= consts.FLASHPOINT_PER_PAGE_DEFAULT_LIMIT:
             page_limit = limit
 
         if params:
@@ -1311,7 +1330,7 @@ class FlashpointConnector(BaseConnector):
         # Enable the session scroll for the first time
         params.update({"scroll": f"{self._session_timeout}m"})
 
-        return phantom.APP_SUCCESS, params, FLASHPOINT_ALL_SEARCH_ENDPOINT, limit
+        return phantom.APP_SUCCESS, params, consts.FLASHPOINT_ALL_SEARCH_ENDPOINT, limit
 
     def _enable_session_scrolling_paginator(self, action_result, limit=None, params=None):
         """Enable session scrolling for the all search APIs and fetch the results based on provided request parameters.
@@ -1348,7 +1367,7 @@ class FlashpointConnector(BaseConnector):
 
             if items is None:
                 return action_result.set_status(
-                    phantom.APP_ERROR, FLASHPOINT_NO_DATA_FOUND_ERROR
+                    phantom.APP_ERROR, consts.FLASHPOINT_NO_DATA_FOUND_ERROR
                 ), None
 
             return phantom.APP_SUCCESS, []
@@ -1385,7 +1404,7 @@ class FlashpointConnector(BaseConnector):
 
         :return: scrolling endpoint
         """
-        return f"{FLASHPOINT_ALL_SEARCH_SCROLL_ENDPOINT}?scroll={self._session_timeout}m"
+        return f"{consts.FLASHPOINT_ALL_SEARCH_SCROLL_ENDPOINT}?scroll={self._session_timeout}m"
 
     def _further_pagination(self, action_result, limit, scroll_id):
         """Fetch all search results using scroll ID.
@@ -1420,7 +1439,7 @@ class FlashpointConnector(BaseConnector):
 
             if items is None:
                 return action_result.set_status(
-                    phantom.APP_ERROR, FLASHPOINT_NO_DATA_FOUND_ERROR
+                    phantom.APP_ERROR, consts.FLASHPOINT_NO_DATA_FOUND_ERROR
                 ), None
 
             total_items.extend(items)
@@ -1473,7 +1492,7 @@ class FlashpointConnector(BaseConnector):
 
         # Make rest call
         ret_val, _ = self._make_rest_call(
-            FLASHPOINT_ALL_SEARCH_SCROLL_ENDPOINT,
+            consts.FLASHPOINT_ALL_SEARCH_SCROLL_ENDPOINT,
             action_result,
             method="delete",
             data=json.dumps(data),
@@ -1482,7 +1501,7 @@ class FlashpointConnector(BaseConnector):
         if phantom.is_fail(ret_val):
             # If session already disabled
             if (
-                FLASHPOINT_ALREADY_DISABLE_SESSION_SCROLL_ERROR_MESSAGE
+                consts.FLASHPOINT_ALREADY_DISABLE_SESSION_SCROLL_ERROR_MESSAGE
                 in action_result.get_message()
             ):
                 self.debug_print("Session is already disabled")
@@ -1506,7 +1525,7 @@ class FlashpointConnector(BaseConnector):
         skip = 0
 
         # Define per page limit
-        page_limit = FLASHPOINT_REPORTS_DEFAULT_LIMIT
+        page_limit = consts.FLASHPOINT_REPORTS_DEFAULT_LIMIT
 
         if limit and limit <= page_limit:
             page_limit = limit
@@ -1530,7 +1549,7 @@ class FlashpointConnector(BaseConnector):
             reports = response.get("data")
             if reports is None:
                 return action_result.set_status(
-                    phantom.APP_ERROR, FLASHPOINT_NO_DATA_FOUND_ERROR
+                    phantom.APP_ERROR, consts.FLASHPOINT_NO_DATA_FOUND_ERROR
                 ), None
 
             total_reports.extend(reports)
@@ -1565,7 +1584,7 @@ class FlashpointConnector(BaseConnector):
 
         # Make rest call
         ret_val, response = self._make_rest_call(
-            FLASHPOINT_INDICATORS_V2_ENDPOINT, action_result, params=param
+            consts.FLASHPOINT_INDICATORS_V2_ENDPOINT, action_result, params=param
         )
 
         if phantom.is_fail(ret_val):
@@ -1576,7 +1595,9 @@ class FlashpointConnector(BaseConnector):
         # without a Flashpoint API having been reached, so the record list is what is asserted
         if self._get_records(response) is None:
             self.save_progress("Test Connectivity Failed")
-            return action_result.set_status(phantom.APP_ERROR, FLASHPOINT_UNEXPECTED_RESPONSE_ERROR)
+            return action_result.set_status(
+                phantom.APP_ERROR, consts.FLASHPOINT_UNEXPECTED_RESPONSE_ERROR
+            )
 
         # Return success
         self.save_progress("Test Connectivity Passed")
@@ -1592,7 +1613,7 @@ class FlashpointConnector(BaseConnector):
         :return: status(phantom.APP_SUCCESS/phantom.APP_ERROR)
         """
         # Validate the 'limit' action parameter
-        limit = self._validate_integers(action_result, limit, FLASHPOINT_ACTION_LIMIT_KEY)
+        limit = self._validate_integers(action_result, limit, consts.FLASHPOINT_ACTION_LIMIT_KEY)
         if limit is None:
             return action_result.get_status()
 
@@ -1620,10 +1641,10 @@ class FlashpointConnector(BaseConnector):
         action_result = self.add_action_result(ActionResult(dict(param)))
 
         # Fetch action parameters
-        limit = param.get("limit", FLASHPOINT_REPORTS_DEFAULT_LIMIT)
+        limit = param.get("limit", consts.FLASHPOINT_REPORTS_DEFAULT_LIMIT)
 
         # Fetch reports data
-        ret_val = self._fetch_reports(action_result, FLASHPOINT_LIST_REPORTS_ENDPOINT, limit)
+        ret_val = self._fetch_reports(action_result, consts.FLASHPOINT_LIST_REPORTS_ENDPOINT, limit)
         if phantom.is_fail(ret_val):
             return action_result.get_status()
 
@@ -1650,12 +1671,12 @@ class FlashpointConnector(BaseConnector):
         if phantom.is_fail(ret_val):
             return action_result.get_status()
 
-        limit = param.get("limit", FLASHPOINT_REPORTS_DEFAULT_LIMIT)
+        limit = param.get("limit", consts.FLASHPOINT_REPORTS_DEFAULT_LIMIT)
 
         # Fetch reports
         ret_val = self._fetch_reports(
             action_result,
-            FLASHPOINT_LIST_RELATED_REPORTS_ENDPOINT.format(report_id=report_id),
+            consts.FLASHPOINT_LIST_RELATED_REPORTS_ENDPOINT.format(report_id=report_id),
             limit,
         )
         if phantom.is_fail(ret_val):
@@ -1686,7 +1707,7 @@ class FlashpointConnector(BaseConnector):
 
         # Make rest call
         ret_val, report = self._make_rest_call(
-            FLASHPOINT_GET_REPORT_ENDPOINT.format(report_id=report_id), action_result
+            consts.FLASHPOINT_GET_REPORT_ENDPOINT.format(report_id=report_id), action_result
         )
         if phantom.is_fail(ret_val):
             return action_result.get_status()
@@ -1707,7 +1728,8 @@ class FlashpointConnector(BaseConnector):
         try:
             if not float(parameter).is_integer():
                 action_result.set_status(
-                    phantom.APP_ERROR, FLASHPOINT_ERROR_VALID_INT_MESSAGE.format(parameter=key)
+                    phantom.APP_ERROR,
+                    consts.FLASHPOINT_ERROR_VALID_INT_MESSAGE.format(parameter=key),
                 )
                 return None
 
@@ -1717,19 +1739,22 @@ class FlashpointConnector(BaseConnector):
                     if parameter < 0:
                         action_result.set_status(
                             phantom.APP_ERROR,
-                            FLASHPOINT_LIMIT_VALIDATION_ALLOW_ZERO_MESSAGE.format(parameter=key),
+                            consts.FLASHPOINT_LIMIT_VALIDATION_ALLOW_ZERO_MESSAGE.format(
+                                parameter=key
+                            ),
                         )
                         return None
                 else:
                     action_result.set_status(
-                        phantom.APP_ERROR, FLASHPOINT_LIMIT_VALIDATION_MESSAGE.format(parameter=key)
+                        phantom.APP_ERROR,
+                        consts.FLASHPOINT_LIMIT_VALIDATION_MESSAGE.format(parameter=key),
                     )
                     return None
         except Exception:
             error_text = (
-                FLASHPOINT_LIMIT_VALIDATION_ALLOW_ZERO_MESSAGE.format(parameter=key)
+                consts.FLASHPOINT_LIMIT_VALIDATION_ALLOW_ZERO_MESSAGE.format(parameter=key)
                 if allow_zero
-                else FLASHPOINT_LIMIT_VALIDATION_MESSAGE.format(parameter=key)
+                else consts.FLASHPOINT_LIMIT_VALIDATION_MESSAGE.format(parameter=key)
             )
             action_result.set_status(phantom.APP_ERROR, error_text)
             return None
@@ -1747,21 +1772,21 @@ class FlashpointConnector(BaseConnector):
         action_result = self.add_action_result(ActionResult(dict(param)))
 
         config = self.get_config()
-        ingestion_type = config.get("ingestion_type", FLASHPOINT_DEFAULT_INGESTION_TYPE)
+        ingestion_type = config.get("ingestion_type", consts.FLASHPOINT_DEFAULT_INGESTION_TYPE)
 
-        if ingestion_type not in FLASHPOINT_INGESTION_TYPES:
+        if ingestion_type not in consts.FLASHPOINT_INGESTION_TYPES:
             return action_result.set_status(
                 phantom.APP_ERROR,
-                FLASHPOINT_INVALID_INGESTION_TYPE_ERROR.format(
-                    allowed_values=", ".join(FLASHPOINT_INGESTION_TYPES)
+                consts.FLASHPOINT_INVALID_INGESTION_TYPE_ERROR.format(
+                    allowed_values=", ".join(consts.FLASHPOINT_INGESTION_TYPES)
                 ),
             )
 
         # Validate the 'first_run_window' config parameter
         first_run_window = self._validate_integers(
             action_result,
-            config.get("first_run_window", FLASHPOINT_DEFAULT_FIRST_RUN_WINDOW),
-            FLASHPOINT_CONFIG_FIRST_RUN_WINDOW_KEY,
+            config.get("first_run_window", consts.FLASHPOINT_DEFAULT_FIRST_RUN_WINDOW),
+            consts.FLASHPOINT_CONFIG_FIRST_RUN_WINDOW_KEY,
         )
         if first_run_window is None:
             return action_result.get_status()
@@ -1770,13 +1795,15 @@ class FlashpointConnector(BaseConnector):
         is_poll_now = self.is_poll_now()
         if is_poll_now:
             max_events = param.get(
-                phantom.APP_JSON_CONTAINER_COUNT, FLASHPOINT_DEFAULT_MAX_EVENTS_PER_POLL
+                phantom.APP_JSON_CONTAINER_COUNT, consts.FLASHPOINT_DEFAULT_MAX_EVENTS_PER_POLL
             )
         else:
-            max_events = config.get("max_events_per_poll", FLASHPOINT_DEFAULT_MAX_EVENTS_PER_POLL)
+            max_events = config.get(
+                "max_events_per_poll", consts.FLASHPOINT_DEFAULT_MAX_EVENTS_PER_POLL
+            )
 
         max_events = self._validate_integers(
-            action_result, max_events, FLASHPOINT_CONFIG_MAX_EVENTS_KEY
+            action_result, max_events, consts.FLASHPOINT_CONFIG_MAX_EVENTS_KEY
         )
         if max_events is None:
             return action_result.get_status()
@@ -1785,10 +1812,10 @@ class FlashpointConnector(BaseConnector):
         # unset label is reported here instead of failing every container save of the run
         if not (config.get("ingest") or {}).get("container_label"):
             return action_result.set_status(
-                phantom.APP_ERROR, FLASHPOINT_MISSING_CONTAINER_LABEL_ERROR
+                phantom.APP_ERROR, consts.FLASHPOINT_MISSING_CONTAINER_LABEL_ERROR
             )
 
-        if ingestion_type == FLASHPOINT_INGESTION_ALERTS:
+        if ingestion_type == consts.FLASHPOINT_INGESTION_ALERTS:
             return self._ingest_alerts(
                 action_result, config, first_run_window, max_events, is_poll_now
             )
@@ -1811,8 +1838,8 @@ class FlashpointConnector(BaseConnector):
         """
         mode_state = self._state.get(state_key) or {}
 
-        window_start = mode_state.get(FLASHPOINT_STATE_WINDOW_START)
-        window_end = mode_state.get(FLASHPOINT_STATE_WINDOW_END)
+        window_start = mode_state.get(consts.FLASHPOINT_STATE_WINDOW_START)
+        window_end = mode_state.get(consts.FLASHPOINT_STATE_WINDOW_END)
 
         # An unfinished window is resumed exactly as it was, so its upper bound never moves and
         # records that arrived after it are left for the following window
@@ -1821,7 +1848,7 @@ class FlashpointConnector(BaseConnector):
 
         # A drained window leaves its advance point in 'window_start' with no upper bound, so that
         # value opens the next window; the legacy key is only read when there is no saved point
-        window_start = window_start or mode_state.get(FLASHPOINT_STATE_LEGACY_TIME)
+        window_start = window_start or mode_state.get(consts.FLASHPOINT_STATE_LEGACY_TIME)
         if not window_start:
             window_start = self._format_datetime(
                 datetime.now(timezone.utc) - timedelta(days=first_run_window)
@@ -1843,19 +1870,23 @@ class FlashpointConnector(BaseConnector):
         """
         if drained:
             # The window is finished, so the next one starts where this one ended
-            mode_state[FLASHPOINT_STATE_WINDOW_START] = window_end
-            mode_state.pop(FLASHPOINT_STATE_WINDOW_END, None)
-            mode_state.pop(FLASHPOINT_STATE_OFFSET, None)
-            mode_state.pop(FLASHPOINT_STATE_CURSOR, None)
+            mode_state[consts.FLASHPOINT_STATE_WINDOW_START] = window_end
+            mode_state.pop(consts.FLASHPOINT_STATE_WINDOW_END, None)
+            mode_state.pop(consts.FLASHPOINT_STATE_OFFSET, None)
+            mode_state.pop(consts.FLASHPOINT_STATE_CURSOR, None)
         else:
-            mode_state[FLASHPOINT_STATE_WINDOW_START] = window_start
-            mode_state[FLASHPOINT_STATE_WINDOW_END] = window_end
-            key = FLASHPOINT_STATE_OFFSET if isinstance(position, int) else FLASHPOINT_STATE_CURSOR
+            mode_state[consts.FLASHPOINT_STATE_WINDOW_START] = window_start
+            mode_state[consts.FLASHPOINT_STATE_WINDOW_END] = window_end
+            key = (
+                consts.FLASHPOINT_STATE_OFFSET
+                if isinstance(position, int)
+                else consts.FLASHPOINT_STATE_CURSOR
+            )
             mode_state[key] = position
 
         # The legacy key is no longer read once a window is saved, so it is dropped rather than left
         # behind to look like a second, contradicting checkpoint
-        mode_state.pop(FLASHPOINT_STATE_LEGACY_TIME, None)
+        mode_state.pop(consts.FLASHPOINT_STATE_LEGACY_TIME, None)
         self._state[state_key] = mode_state
 
     @staticmethod
@@ -1922,14 +1953,14 @@ class FlashpointConnector(BaseConnector):
         :param is_poll_now: True for a manual run, which does not move the checkpoint
         :return: status message
         """
-        ingested = FLASHPOINT_ON_POLL_INGESTED_MESSAGE.format(
+        ingested = consts.FLASHPOINT_ON_POLL_INGESTED_MESSAGE.format(
             containers=containers, records=records, entity=entity
         )
 
         if drained or is_poll_now:
             return ingested
 
-        return FLASHPOINT_ON_POLL_RESUME_MESSAGE.format(
+        return consts.FLASHPOINT_ON_POLL_RESUME_MESSAGE.format(
             ingested=ingested, window_start=window_start, window_end=window_end, position=position
         )
 
@@ -1944,7 +1975,7 @@ class FlashpointConnector(BaseConnector):
         :return: status(phantom.APP_SUCCESS/phantom.APP_ERROR)
         """
         mode_state, created_after, created_before, resuming = self._get_ingestion_window(
-            FLASHPOINT_STATE_ALERTS_KEY, first_run_window
+            consts.FLASHPOINT_STATE_ALERTS_KEY, first_run_window
         )
 
         # The endpoint defaults to 'created_at:desc'. The walk is ordered oldest-first so the cursor
@@ -1953,8 +1984,8 @@ class FlashpointConnector(BaseConnector):
         params = {
             "created_after": created_after,
             "created_before": created_before,
-            "sort": FLASHPOINT_ALERT_INGEST_SORT,
-            "size": min(max_events, FLASHPOINT_ALERT_MAX_SIZE),
+            "sort": consts.FLASHPOINT_ALERT_INGEST_SORT,
+            "size": min(max_events, consts.FLASHPOINT_ALERT_MAX_SIZE),
         }
 
         if config.get("alert_sources"):
@@ -1962,14 +1993,14 @@ class FlashpointConnector(BaseConnector):
                 action_result,
                 config["alert_sources"],
                 "alert_sources",
-                FLASHPOINT_ALERT_SOURCE_VALUES,
+                consts.FLASHPOINT_ALERT_SOURCE_VALUES,
             )
             if sources is None:
                 return action_result.set_status(
                     phantom.APP_ERROR,
-                    FLASHPOINT_INVALID_CONFIG_VALUE_ERROR.format(
+                    consts.FLASHPOINT_INVALID_CONFIG_VALUE_ERROR.format(
                         parameter="alert_sources",
-                        allowed_values=", ".join(FLASHPOINT_ALERT_SOURCE_VALUES),
+                        allowed_values=", ".join(consts.FLASHPOINT_ALERT_SOURCE_VALUES),
                     ),
                 )
             params["sources"] = sources
@@ -1977,23 +2008,23 @@ class FlashpointConnector(BaseConnector):
         # Both filters are single-valued on this endpoint: a comma-joined value is answered with
         # HTTP 422 and a repeated parameter keeps only the last value, so one value is validated
         # here against the same set the 'list alerts' action accepts and rejected before the call
-        for config_key, request_key in FLASHPOINT_ALERT_INGEST_ENUM_CONFIG.items():
+        for config_key, request_key in consts.FLASHPOINT_ALERT_INGEST_ENUM_CONFIG.items():
             value = (config.get(config_key) or "").strip().lower()
             # A SOAR dropdown cannot be cleared once set, so 'All' is the sentinel for no filter
-            if not value or value == FLASHPOINT_CONFIG_ALL.lower():
+            if not value or value == consts.FLASHPOINT_CONFIG_ALL.lower():
                 continue
-            allowed_values = FLASHPOINT_ALERT_ENUM_PARAMS[request_key]
+            allowed_values = consts.FLASHPOINT_ALERT_ENUM_PARAMS[request_key]
             if value not in allowed_values:
                 return action_result.set_status(
                     phantom.APP_ERROR,
-                    FLASHPOINT_INVALID_CONFIG_VALUE_ERROR.format(
+                    consts.FLASHPOINT_INVALID_CONFIG_VALUE_ERROR.format(
                         parameter=config_key, allowed_values=", ".join(allowed_values)
                     ),
                 )
             params[request_key] = value
 
         # A manual run must not consume the saved cursor, otherwise it would advance the scheduled walk
-        cursor = None if is_poll_now else mode_state.get(FLASHPOINT_STATE_CURSOR)
+        cursor = None if is_poll_now else mode_state.get(consts.FLASHPOINT_STATE_CURSOR)
 
         alerts = list()
         next_cursor = None
@@ -2034,7 +2065,7 @@ class FlashpointConnector(BaseConnector):
         # poll repeats its window instead of skipping it
         if not is_poll_now:
             self._save_ingestion_window(
-                FLASHPOINT_STATE_ALERTS_KEY,
+                consts.FLASHPOINT_STATE_ALERTS_KEY,
                 mode_state,
                 created_after,
                 created_before,
@@ -2108,7 +2139,7 @@ class FlashpointConnector(BaseConnector):
             "source_data_identifier": alert_id,
             "label": container_label,
             # The alert payload carries no severity field, so the container severity is the setting
-            "severity": config.get("event_severity", FLASHPOINT_DEFAULT_EVENT_SEVERITY),
+            "severity": config.get("event_severity", consts.FLASHPOINT_DEFAULT_EVENT_SEVERITY),
             "data": alert,
         }
 
@@ -2240,25 +2271,29 @@ class FlashpointConnector(BaseConnector):
         :return: status(phantom.APP_SUCCESS/phantom.APP_ERROR)
         """
         mode_state, start_time, end_time, resuming = self._get_ingestion_window(
-            FLASHPOINT_STATE_CREDENTIALS_KEY, first_run_window
+            consts.FLASHPOINT_STATE_CREDENTIALS_KEY, first_run_window
         )
 
         # An offset saved against another watermark points into a differently ordered walk, so a
         # checkpoint written before the switch to the index time reopens its window from the start
         migrated = (
-            mode_state.get(FLASHPOINT_STATE_WATERMARK_FIELD)
-            != FLASHPOINT_CREDENTIAL_WATERMARK_FIELD
+            mode_state.get(consts.FLASHPOINT_STATE_WATERMARK_FIELD)
+            != consts.FLASHPOINT_CREDENTIAL_WATERMARK_FIELD
         )
         if migrated and resuming:
             end_time, resuming = self._format_datetime(datetime.now(timezone.utc)), False
 
         # A manual run must not consume the saved position, otherwise it would advance the scheduled walk
-        offset = 0 if is_poll_now or migrated else int(mode_state.get(FLASHPOINT_STATE_OFFSET) or 0)
+        offset = (
+            0
+            if is_poll_now or migrated
+            else int(mode_state.get(consts.FLASHPOINT_STATE_OFFSET) or 0)
+        )
 
         query = self._build_credential_ingest_query(config, start_time, end_time)
 
         # Ascending order on the watermark field keeps the walk aligned with the saved position
-        params = {"query": query, "sort": f"{FLASHPOINT_CREDENTIAL_WATERMARK_FIELD}:asc"}
+        params = {"query": query, "sort": f"{consts.FLASHPOINT_CREDENTIAL_WATERMARK_FIELD}:asc"}
 
         if config.get("meets_pw_complexity"):
             params["meets_pw_complexity"] = "true"
@@ -2282,7 +2317,7 @@ class FlashpointConnector(BaseConnector):
 
         # The endpoint refuses 'from' + 'size' beyond its ceiling, so a window deeper than that is
         # continued by moving its start to the last record read and restarting the offset
-        if not drained and position + max_events > FLASHPOINT_SEARCH_OFFSET_CEILING:
+        if not drained and position + max_events > consts.FLASHPOINT_SEARCH_OFFSET_CEILING:
             watermark = self._get_credential_watermark(records[-1])
             if watermark:
                 # A full ceiling of records indexed within one second leaves the watermark where the
@@ -2299,9 +2334,11 @@ class FlashpointConnector(BaseConnector):
         # The checkpoint is written only after the containers of this batch are saved, so a failed
         # poll repeats its window instead of skipping it
         if not is_poll_now:
-            mode_state[FLASHPOINT_STATE_WATERMARK_FIELD] = FLASHPOINT_CREDENTIAL_WATERMARK_FIELD
+            mode_state[consts.FLASHPOINT_STATE_WATERMARK_FIELD] = (
+                consts.FLASHPOINT_CREDENTIAL_WATERMARK_FIELD
+            )
             self._save_ingestion_window(
-                FLASHPOINT_STATE_CREDENTIALS_KEY,
+                consts.FLASHPOINT_STATE_CREDENTIALS_KEY,
                 mode_state,
                 start_time,
                 end_time,
@@ -2344,7 +2381,7 @@ class FlashpointConnector(BaseConnector):
         end_epoch = int(self._parse_datetime(end_time).timestamp())
         clauses = [
             "+basetypes:credential-sighting",
-            f"+{FLASHPOINT_CREDENTIAL_WATERMARK_FIELD}:[{start_epoch} TO {end_epoch}]",
+            f"+{consts.FLASHPOINT_CREDENTIAL_WATERMARK_FIELD}:[{start_epoch} TO {end_epoch}]",
         ]
 
         # The standing filter is a raw query fragment in the same syntax as the action parameter,
@@ -2353,7 +2390,7 @@ class FlashpointConnector(BaseConnector):
         if credential_filter:
             clauses.append(credential_filter)
 
-        if config.get("fresh_credentials_only", FLASHPOINT_DEFAULT_FRESH_CREDENTIALS_ONLY):
+        if config.get("fresh_credentials_only", consts.FLASHPOINT_DEFAULT_FRESH_CREDENTIALS_ONLY):
             clauses.append("+is_fresh:true")
 
         return " ".join(clauses)
@@ -2395,10 +2432,10 @@ class FlashpointConnector(BaseConnector):
 
         while len(total_records) < record_limit:
             page_size = min(
-                FLASHPOINT_CREDENTIAL_INGEST_PAGE_SIZE, record_limit - len(total_records)
+                consts.FLASHPOINT_CREDENTIAL_INGEST_PAGE_SIZE, record_limit - len(total_records)
             )
-            if offset + page_size > FLASHPOINT_SEARCH_OFFSET_CEILING:
-                page_size = FLASHPOINT_SEARCH_OFFSET_CEILING - offset
+            if offset + page_size > consts.FLASHPOINT_SEARCH_OFFSET_CEILING:
+                page_size = consts.FLASHPOINT_SEARCH_OFFSET_CEILING - offset
 
             if page_size <= 0:
                 self.debug_print(
@@ -2410,7 +2447,7 @@ class FlashpointConnector(BaseConnector):
 
             # Make rest call
             ret_val, response = self._make_rest_call(
-                FLASHPOINT_ALL_SEARCH_ENDPOINT, action_result, params=params
+                consts.FLASHPOINT_ALL_SEARCH_ENDPOINT, action_result, params=params
             )
             if phantom.is_fail(ret_val):
                 return action_result.get_status(), None
@@ -2418,7 +2455,7 @@ class FlashpointConnector(BaseConnector):
             records = (response.get("hits") or {}).get("hits")
             if records is None:
                 return action_result.set_status(
-                    phantom.APP_ERROR, FLASHPOINT_NO_DATA_FOUND_ERROR
+                    phantom.APP_ERROR, consts.FLASHPOINT_NO_DATA_FOUND_ERROR
                 ), None
 
             if not records:
@@ -2442,7 +2479,7 @@ class FlashpointConnector(BaseConnector):
         # searchable platform-wide and the raw record is readable on both the container and the
         # artifact, so the default keeps the plaintext out of SOAR altogether
         store_password = config.get(
-            "store_plaintext_password", FLASHPOINT_DEFAULT_STORE_PLAINTEXT_PASSWORD
+            "store_plaintext_password", consts.FLASHPOINT_DEFAULT_STORE_PLAINTEXT_PASSWORD
         )
         if not store_password and "password" in source:
             record = copy.deepcopy(record)
@@ -2465,7 +2502,7 @@ class FlashpointConnector(BaseConnector):
             "name": f"Flashpoint compromised credential: {email or domain or record_id}",
             "source_data_identifier": record_id,
             "label": container_label,
-            "severity": config.get("event_severity", FLASHPOINT_DEFAULT_EVENT_SEVERITY),
+            "severity": config.get("event_severity", consts.FLASHPOINT_DEFAULT_EVENT_SEVERITY),
             "data": record,
         }
 
@@ -2618,8 +2655,8 @@ class FlashpointConnector(BaseConnector):
         # Validate the 'wait_timeout_period' config parameter
         self._wait_timeout_period = self._validate_integers(
             self,
-            config.get("wait_timeout_period", FLASHPOINT_DEFAULT_WAIT_TIMEOUT_PERIOD),
-            FLASHPOINT_CONFIG_WAIT_TIMEOUT_PERIOD_KEY,
+            config.get("wait_timeout_period", consts.FLASHPOINT_DEFAULT_WAIT_TIMEOUT_PERIOD),
+            consts.FLASHPOINT_CONFIG_WAIT_TIMEOUT_PERIOD_KEY,
         )
         if self._wait_timeout_period is None:
             return self.get_status()
@@ -2627,8 +2664,8 @@ class FlashpointConnector(BaseConnector):
         # Validate the 'no_of_retries' config parameter
         self._no_of_retries = self._validate_integers(
             self,
-            config.get("no_of_retries", FLASHPOINT_NUMBER_OF_RETRIES),
-            FLASHPOINT_CONFIG_NO_OF_RETRIES_KEY,
+            config.get("no_of_retries", consts.FLASHPOINT_NUMBER_OF_RETRIES),
+            consts.FLASHPOINT_CONFIG_NO_OF_RETRIES_KEY,
             True,
         )
         if self._no_of_retries is None:
@@ -2637,21 +2674,21 @@ class FlashpointConnector(BaseConnector):
         # Validate the 'session_timeout' config parameter
         self._session_timeout = self._validate_integers(
             self,
-            config.get("session_timeout", FLASHPOINT_SESSION_TIMEOUT),
-            FLASHPOINT_CONFIG_SESSION_TIMEOUT_KEY,
+            config.get("session_timeout", consts.FLASHPOINT_SESSION_TIMEOUT),
+            consts.FLASHPOINT_CONFIG_SESSION_TIMEOUT_KEY,
         )
         if self._session_timeout is None:
             return self.get_status()
 
         if self._session_timeout > 60:
-            return self.set_status(phantom.APP_ERROR, FLASHPOINT_ERROR_SESSION_TIMEOUT_VALUE)
+            return self.set_status(phantom.APP_ERROR, consts.FLASHPOINT_ERROR_SESSION_TIMEOUT_VALUE)
 
         # Validate the 'request_timeout' config parameter. Every REST call is bounded by it, so a
         # hung endpoint fails the action instead of blocking it until the platform intervenes
         self._request_timeout = self._validate_integers(
             self,
-            config.get("request_timeout", FLASHPOINT_DEFAULT_REQUEST_TIMEOUT),
-            FLASHPOINT_CONFIG_REQUEST_TIMEOUT_KEY,
+            config.get("request_timeout", consts.FLASHPOINT_DEFAULT_REQUEST_TIMEOUT),
+            consts.FLASHPOINT_CONFIG_REQUEST_TIMEOUT_KEY,
         )
         if self._request_timeout is None:
             return self.get_status()
@@ -2703,7 +2740,9 @@ if __name__ == "__main__":
             login_url = FlashpointConnector._get_phantom_base_url() + "/login"
 
             print("Accessing the Login page")
-            r = requests.get(login_url, verify=verify, timeout=FLASHPOINT_DEFAULT_REQUEST_TIMEOUT)
+            r = requests.get(
+                login_url, verify=verify, timeout=consts.FLASHPOINT_DEFAULT_REQUEST_TIMEOUT
+            )
             csrftoken = r.cookies["csrftoken"]
 
             data = dict()
@@ -2721,7 +2760,7 @@ if __name__ == "__main__":
                 verify=verify,
                 data=data,
                 headers=headers,
-                timeout=FLASHPOINT_DEFAULT_REQUEST_TIMEOUT,
+                timeout=consts.FLASHPOINT_DEFAULT_REQUEST_TIMEOUT,
             )
             session_id = r2.cookies["sessionid"]
         except Exception as e:
