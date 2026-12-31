@@ -4,7 +4,7 @@ Publisher: Flashpoint <br>
 Connector Version: 4.0.0 <br>
 Product Vendor: Flashpoint <br>
 Product Name: Flashpoint <br>
-Minimum Product Version: 6.3.0
+Minimum Product Version: 7.0.0
 
 This app implements the investigative actions for the Flashpoint on the Phantom Platform
 
