@@ -1,5 +1,5 @@
 # --
-# File: __init__.py
+# This source file is __init__.py.
 #
 # Copyright (c) Flashpoint, 2020-2026
 #

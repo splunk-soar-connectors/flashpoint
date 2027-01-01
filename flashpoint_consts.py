@@ -1,5 +1,5 @@
 # --
-# File: flashpoint_consts.py
+# This source file is flashpoint_consts.py.
 #
 # Copyright (c) Flashpoint, 2020-2026
 #

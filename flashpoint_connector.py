@@ -1,5 +1,5 @@
 # --
-# File: flashpoint_connector.py
+# This source file is flashpoint_connector.py.
 #
 # Copyright (c) Flashpoint, 2020-2026
 #

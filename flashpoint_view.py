@@ -1,5 +1,5 @@
 # --
-# File: flashpoint_view.py
+# This source file is flashpoint_view.py.
 #
 # Copyright (c) Flashpoint, 2020-2026
 #
